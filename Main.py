@@ -8,8 +8,8 @@ import numpy as np
 from Data import RESULTS_DIR, loadFeatures, loadGroups, loadNames
 from Gabarito import isBat
 from Prospection import NEGATIVE_GROUPS, UNVERIFIED, initialSupervision, prospection
-from TrainTest import (crossValidation, formatMetrics, metrics, predictProbabilities,
-                       setSeed, trainModel)
+from TrainTest import (K_NEIGHBORS, crossValidation, formatMetrics, knnClassifier, metrics,
+                       mlpClassifier, predictProbabilities, setSeed, trainModel)
 
 SEED = 42
 FOLDS = 5
@@ -32,6 +32,50 @@ def saveHistory(history):
     plt.legend()
     plt.tight_layout()
     plt.savefig(RESULTS_DIR / "rodadas.png", dpi=150)
+    plt.close()
+
+
+def savePcaPlot(features, finalClasses, groups):
+    # as colunas do wpc50 já são os componentes principais, basta usar as duas primeiras
+    isBat = finalClasses == 1
+    isMammal = np.zeros(len(features), dtype=bool)
+    isMammal[groups["mamiferos"]] = True
+    others = ~isMammal & ~isBat
+    mammals = isMammal & ~isBat
+
+    plt.figure(figsize=(8, 6))
+    plt.scatter(features[others, 0], features[others, 1], s=4, c="lightgray",
+                label="outros organismos")
+    plt.scatter(features[mammals, 0], features[mammals, 1], s=6, c="cornflowerblue",
+                label="outros mamíferos")
+    plt.scatter(features[isBat, 0], features[isBat, 1], s=15, c="red", label="morcegos")
+    plt.xlabel("Componente principal 1")
+    plt.ylabel("Componente principal 2")
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(RESULTS_DIR / "pca.png", dpi=150)
+    plt.close()
+
+
+def evaluate(classifierName, classifier, features, labels, verified, groups, names):
+    # validação cruzada no conjunto supervisionado final, no geral e só nos mamíferos
+    trueLabels = labels[verified]
+    predictions = crossValidation(features[verified], trueLabels, FOLDS, SEED, classifier)
+    isMammal = np.isin(verified, groups["mamiferos"])
+    errors = verified[predictions != trueLabels]
+
+    return (
+        formatMetrics(f"{classifierName} - validação cruzada estratificada ({FOLDS} partes) "
+                      f"no conjunto supervisionado ({len(verified)} padrões, "
+                      f"{trueLabels.sum()} morcegos)",
+                      metrics(trueLabels, predictions))
+        + "\n"
+        + formatMetrics(f"{classifierName} - mesma validação, só os mamíferos "
+                        f"({isMammal.sum()} padrões)",
+                        metrics(trueLabels[isMammal], predictions[isMammal]))
+        + f"\n{classifierName} - erros (índice, nome, classe real):\n"
+        + "".join(f"  {i + 1:5d} {names[i]} ({labels[i]})\n" for i in errors)
+    )
 
 
 def main():
@@ -66,23 +110,11 @@ def main():
                   f"{history[-1]['total_morcegos']} morcegos na base, "
                   f"{history[-1]['total_verificados']} organismos verificados\n")
 
-    # 3) teste de desempenho: validação cruzada no conjunto supervisionado final
+    # 3) teste de desempenho: MLP comparada com um classificador simples (k-NN)
     verified = np.where(labels != UNVERIFIED)[0]
-    cvPredictions = crossValidation(features[verified], labels[verified], FOLDS, SEED)
-    cvText = formatMetrics(
-        f"Validação cruzada estratificada ({FOLDS} partes) no conjunto supervisionado "
-        f"({len(verified)} padrões, {np.sum(labels == 1)} morcegos)",
-        metrics(labels[verified], cvPredictions))
-
-    # mesma validação olhando só os mamíferos (os negativos mais difíceis)
-    isMammal = np.isin(verified, groups["mamiferos"])
-    mammalText = formatMetrics(
-        f"Mesma validação, só os mamíferos do conjunto supervisionado ({isMammal.sum()} padrões)",
-        metrics(labels[verified][isMammal], cvPredictions[isMammal]))
-
-    cvErrors = verified[cvPredictions != labels[verified]]
-    errorsText = "Erros da validação cruzada (índice, nome, classe real):\n" + "".join(
-        f"  {i + 1:5d} {names[i]} ({labels[i]})\n" for i in cvErrors)
+    mlpText = evaluate("MLP", mlpClassifier, features, labels, verified, groups, names)
+    knnText = evaluate(f"k-NN (k={K_NEIGHBORS})", knnClassifier,
+                       features, labels, verified, groups, names)
 
     # 4) aplicação: modelo final treinado com toda a base supervisionada
     finalModel = trainModel(features[verified], labels[verified], SEED, verbose=True)
@@ -97,6 +129,7 @@ def main():
     with open(RESULTS_DIR / "morcegos.txt", "w", encoding="utf-8") as f:
         for index in batIndices:
             f.write(f"{index}\t{names[index - 1]}\n")
+    savePcaPlot(features, finalClasses, groups)
 
     # 5) comparação com o gabarito (GBIF)
     unverifiedText = (
@@ -107,7 +140,7 @@ def main():
         "Classificação final dos 8426 comparada com o gabarito (GBIF)",
         metrics(truth, finalClasses))
 
-    report += [cvText, mammalText, errorsText, unverifiedText, finalText]
+    report += [mlpText, knnText, unverifiedText, finalText]
     text = "\n".join(report)
     print("\n" + text)
     with open(RESULTS_DIR / "metricas.txt", "w", encoding="utf-8") as f:
