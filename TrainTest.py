@@ -130,12 +130,30 @@ def stratifiedFolds(labels, k, seed):
     return [np.array(fold) for fold in folds]
 
 
-def crossValidation(features, labels, k, seed):
+def mlpClassifier(trainFeatures, trainLabels, testFeatures, seed):
+    model = trainModel(trainFeatures, trainLabels, seed)
+    return (predictProbabilities(model, testFeatures) >= 0.5).astype(int)
+
+
+K_NEIGHBORS = 3
+
+
+def knnClassifier(trainFeatures, trainLabels, testFeatures, seed):
+    # classificador simples, usado para comparar com a MLP:
+    # cada padrão recebe a classe da maioria dos seus K vizinhos mais próximos no treino
+    predictions = np.zeros(len(testFeatures), dtype=int)
+    for i, pattern in enumerate(testFeatures):
+        distances = np.linalg.norm(trainFeatures - pattern, axis=1)
+        nearest = np.argsort(distances)[:K_NEIGHBORS]
+        predictions[i] = int(trainLabels[nearest].sum() > K_NEIGHBORS / 2)
+    return predictions
+
+
+def crossValidation(features, labels, k, seed, classifier):
     # cada padrão é testado por um modelo que não o viu no treino
     predictions = np.zeros(len(labels), dtype=int)
     for foldNumber, testIdx in enumerate(stratifiedFolds(labels, k, seed)):
         trainIdx = np.setdiff1d(np.arange(len(labels)), testIdx)
-        model = trainModel(features[trainIdx], labels[trainIdx], seed + foldNumber)
-        probabilities = predictProbabilities(model, features[testIdx])
-        predictions[testIdx] = (probabilities >= 0.5).astype(int)
+        predictions[testIdx] = classifier(features[trainIdx], labels[trainIdx],
+                                          features[testIdx], seed + foldNumber)
     return predictions

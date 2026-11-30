@@ -14,7 +14,7 @@ O objetivo do trabalho é identificar quais dos 8426 organismos do conjunto forn
 
 Reconhecimento de padrões supervisionado consiste em treinar um modelo com exemplos já classificados para depois classificar padrões novos. O processo passa por quatro etapas: extração de características, treinamento, teste e aplicação.
 
-Neste trabalho, a extração de características já foi feita. Cada organismo é representado por um vetor de 50 valores (`wpc50.dat`), obtido a partir das proteínas do genoma mitocondrial com o método SWeeP apresentado em aula. O arquivo `Names.txt` traz o nome científico de cada organismo, na mesma ordem.
+Neste trabalho, a extração de características já foi feita. Cada organismo é representado por um vetor de 50 valores (`wpc50.dat`), obtido a partir das proteínas do genoma mitocondrial com o método SWeeP apresentado em aula. Os 50 valores são os 50 primeiros componentes principais (PCA) da representação SWeeP. Conferimos isso nos dados: as colunas são ortogonais entre si e estão ordenadas da mais para a menos importante. O arquivo `Names.txt` traz o nome científico de cada organismo, na mesma ordem.
 
 A dificuldade é que os dados não vêm classificados. Só 79 dos 8426 organismos são morcegos (menos de 1%). Por isso, a parte principal do trabalho é montar o conjunto supervisionado: decidir quais exemplos usar no treino e como encontrar os morcegos restantes sem precisar conferir a lista inteira.
 
@@ -54,6 +54,10 @@ Um mesmo morcego pode ter sido sugerido pelas duas estratégias, por isso as col
 
 No total foram conferidos 176 nomes, cerca de 2% dos organismos. Ao final, o conjunto supervisionado tinha 3735 organismos, sendo 79 morcegos e 109 mamíferos que não são morcegos.
 
+A figura abaixo mostra todos os organismos nos 2 primeiros componentes principais. Os morcegos encontrados ficam agrupados dentro da região dos mamíferos e separados dos demais organismos. Isso explica por que a busca pelos vizinhos mais próximos funciona e por que os outros mamíferos são os casos mais difíceis de separar.
+
+![Organismos nos 2 primeiros componentes principais](resultados/pca.png)
+
 ## 3. Escolha do classificador
 
 Usamos uma rede neural do tipo MLP (Multi Layer Perceptron), implementada em Python com PyTorch:
@@ -64,6 +68,8 @@ Usamos uma rede neural do tipo MLP (Multi Layer Perceptron), implementada em Pyt
 - função de erro `BCEWithLogitsLoss` com peso maior para os morcegos (`pos_weight` = negativos / positivos). Como há muito mais negativos, sem esse peso a rede poderia aprender a responder "não é morcego" para tudo e ainda assim errar pouco.
 
 Escolhemos a MLP porque consegue separar classes que não são linearmente separáveis e funciona bem com vetores de poucas dimensões como estes.
+
+Para comparar, testamos também um classificador simples, o k-NN (k vizinhos mais próximos) com k = 3. Ele não tem treinamento: cada organismo recebe a classe da maioria dos seus 3 vizinhos mais próximos entre os exemplos de treino. A comparação está na seção 4.
 
 A busca pelos vizinhos mais próximos não é o classificador final. Ela foi usada como estratégia complementar para sugerir candidatos durante a prospecção.
 
@@ -92,6 +98,18 @@ Os dois erros foram falsos positivos: *Clistocoeloma sinense* (um caranguejo) e 
 
 A acurácia sozinha não é uma boa medida aqui: um modelo que respondesse "não é morcego" para todos os 8426 acertaria 99,1%. Por isso, sensibilidade e precisão são as medidas mais importantes neste problema.
 
+**Comparação com o k-NN (k = 3), na mesma validação cruzada:**
+
+| Medida | MLP | k-NN |
+|---|---|---|
+| Acurácia | 99,95% | 99,95% |
+| Sensibilidade | 100% | 98,73% |
+| Especificidade | 99,95% | 99,97% |
+| Precisão | 97,53% | 98,73% |
+| F1-score | 98,75% | 98,73% |
+
+Os dois classificadores ficaram muito próximos, o que confirma que os morcegos estão bem agrupados no espaço das características. A diferença é o tipo de erro. O k-NN deixou de reconhecer um morcego (*Hipposideros armiger*) e marcou um falso positivo (*Hylomys suillus*, um parente do ouriço). A MLP encontrou todos os morcegos, ao custo de um falso positivo a mais. Como o objetivo do trabalho é encontrar todos os morcegos, a sensibilidade é a medida mais importante, e por isso mantivemos a MLP.
+
 **Aplicação nos organismos nunca conferidos:** o modelo final, treinado com todo o conjunto supervisionado, classificou os 4691 organismos que nunca foram conferidos. Nenhum foi classificado como morcego, e segundo o GBIF realmente não havia morcegos entre eles.
 
 **Reprodutibilidade:** o experimento usa semente fixa. Repetimos com outras duas sementes e, nas três execuções, os 79 morcegos foram encontrados em 3 rodadas.
@@ -100,7 +118,7 @@ A classificação final dos 8426 organismos está em `resultados/classes.txt` e 
 
 ## 5. Conclusão
 
-Partindo de 17 morcegos e de grupos que sabidamente não são morcegos, a prospecção em rodadas encontrou todos os 79 morcegos do conjunto. Para isso, foi preciso conferir só 176 nomes. As duas estratégias se complementaram: a MLP foi mais eficiente nas primeiras rodadas, e a busca pelos vizinhos encontrou espécies de gêneros que ainda não estavam na base. O classificador final teve sensibilidade de 100% e precisão acima de 97% em dados que não foram usados no treino.
+Partindo de 17 morcegos e de grupos que sabidamente não são morcegos, a prospecção em rodadas encontrou todos os 79 morcegos do conjunto. Para isso, foi preciso conferir só 176 nomes. As duas estratégias se complementaram: a MLP foi mais eficiente nas primeiras rodadas, e a busca pelos vizinhos encontrou espécies de gêneros que ainda não estavam na base. O classificador final teve sensibilidade de 100% e precisão acima de 97% em dados que não foram usados no treino. Comparado a um k-NN simples, o resultado geral foi parecido, mas só a MLP não deixou escapar nenhum morcego.
 
 Limitações:
 
@@ -119,8 +137,8 @@ Limitações:
 
 ## O que falta ajustar
 
-- [ ] Introdução: confirmar se os 50 valores do `wpc50.dat` são os primeiros componentes principais (PCA) da representação SWeeP e, se forem, dizer isso no texto
-- [ ] Escolha do classificador: comparar a MLP com outro classificador (por exemplo, usar só o vizinho mais próximo para classificar) e justificar melhor a escolha
+- [x] Introdução: confirmar se os 50 valores do `wpc50.dat` são os primeiros componentes principais (PCA) da representação SWeeP e, se forem, dizer isso no texto
+- [x] Escolha do classificador: comparar a MLP com outro classificador (k-NN) e justificar melhor a escolha
 - [ ] Testes: investigar por que *Clistocoeloma sinense* (caranguejo) e *Scapanulus oweni* (toupeira) foram confundidos com morcegos
 - [ ] Conclusão: escrever o que aprendemos e possíveis melhorias
 - [ ] Referências: conferir os autores e os dados da referência do SWeeP

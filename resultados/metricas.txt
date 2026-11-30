@@ -2,7 +2,7 @@ Supervisão inicial: 17 positivos, 3542 negativos, 4867 não verificados
 
 Prospecção: 4 rodadas, 176 nomes conferidos, 79 morcegos na base, 3735 organismos verificados
 
-Validação cruzada estratificada (5 partes) no conjunto supervisionado (3735 padrões, 79 morcegos)
+MLP - validação cruzada estratificada (5 partes) no conjunto supervisionado (3735 padrões, 79 morcegos)
   Matriz de confusão:          previsto 1   previsto 0
     real 1 (morcego)                  79            0
     real 0 (outro)                     2         3654
@@ -12,7 +12,7 @@ Validação cruzada estratificada (5 partes) no conjunto supervisionado (3735 pa
   Precisão:       0.9753
   F1-score:       0.9875
 
-Mesma validação, só os mamíferos do conjunto supervisionado (188 padrões)
+MLP - mesma validação, só os mamíferos (188 padrões)
   Matriz de confusão:          previsto 1   previsto 0
     real 1 (morcego)                  79            0
     real 0 (outro)                     1          108
@@ -22,9 +22,33 @@ Mesma validação, só os mamíferos do conjunto supervisionado (188 padrões)
   Precisão:       0.9875
   F1-score:       0.9937
 
-Erros da validação cruzada (índice, nome, classe real):
+MLP - erros (índice, nome, classe real):
    1760 Clistocoeloma_sinense (0)
    7013 Scapanulus_oweni (0)
+
+k-NN (k=3) - validação cruzada estratificada (5 partes) no conjunto supervisionado (3735 padrões, 79 morcegos)
+  Matriz de confusão:          previsto 1   previsto 0
+    real 1 (morcego)                  78            1
+    real 0 (outro)                     1         3655
+  Acurácia:       0.9995
+  Sensibilidade:  0.9873
+  Especificidade: 0.9997
+  Precisão:       0.9873
+  F1-score:       0.9873
+
+k-NN (k=3) - mesma validação, só os mamíferos (188 padrões)
+  Matriz de confusão:          previsto 1   previsto 0
+    real 1 (morcego)                  78            1
+    real 0 (outro)                     1          108
+  Acurácia:       0.9894
+  Sensibilidade:  0.9873
+  Especificidade: 0.9908
+  Precisão:       0.9873
+  F1-score:       0.9873
+
+k-NN (k=3) - erros (índice, nome, classe real):
+   3479 Hipposideros_armiger (1)
+   3597 Hylomys_suillus (0)
 
 Organismos nunca conferidos: 4691 | previstos como morcego pelo modelo: 0 | morcegos entre eles segundo o GBIF: 0
 
