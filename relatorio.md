@@ -1,4 +1,4 @@
-# Reconhecimento de padrões: é morcego?
+# Reconhecimento de padrões: É morcego?
 
 **DS803 - Inteligência Computacional Aplicada I - TADS/UFPR - Prof. Roberto Tadeu Raittz**
 
