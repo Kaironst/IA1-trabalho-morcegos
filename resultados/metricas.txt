@@ -1,6 +1,8 @@
 Supervisão inicial: 17 positivos, 3542 negativos, 4867 não verificados
 
-Prospecção: 4 rodadas, 176 nomes conferidos, 79 morcegos na base, 3735 organismos verificados
+Prospecção (semente 42): 4 rodadas, 176 nomes conferidos, 79 morcegos na base, 3735 organismos verificados
+
+Distância de cada morcego ao morcego mais próximo: mediana 0.47, máxima 0.97
 
 MLP - validação cruzada estratificada (5 partes) no conjunto supervisionado (3735 padrões, 79 morcegos)
   Matriz de confusão:          previsto 1   previsto 0
@@ -26,6 +28,20 @@ MLP - erros (índice, nome, classe real):
    1760 Clistocoeloma_sinense (0)
    7013 Scapanulus_oweni (0)
 
+MLP - análise dos erros:
+   1760 Clistocoeloma_sinense: morcego mais próximo a 2.64; vizinhos mais próximos:
+          0.51   5703 Parasesarma_tripectinis
+          0.55   7214 Sesarmops_sinensis
+          0.63   7213 Sesarma_neglectum
+          0.70   5528 Pachygrapsus_crassipes
+          0.78   2121 Cyclograpsus_granulosus
+   7013 Scapanulus_oweni: morcego mais próximo a 0.78; vizinhos mais próximos:
+          0.70   7679 Talpa_europaea
+          0.74   4749 Mogera_wogura
+          0.76   4748 Mogera_robusta
+          0.78   3479 Hipposideros_armiger (morcego)
+          0.78   6513 Pteropus_alecto (morcego)
+
 k-NN (k=3) - validação cruzada estratificada (5 partes) no conjunto supervisionado (3735 padrões, 79 morcegos)
   Matriz de confusão:          previsto 1   previsto 0
     real 1 (morcego)                  78            1
@@ -49,6 +65,20 @@ k-NN (k=3) - mesma validação, só os mamíferos (188 padrões)
 k-NN (k=3) - erros (índice, nome, classe real):
    3479 Hipposideros_armiger (1)
    3597 Hylomys_suillus (0)
+
+k-NN (k=3) - análise dos erros:
+   3479 Hipposideros_armiger: morcego mais próximo a 0.77; vizinhos mais próximos:
+          0.77   2160 Cynopterus_brachyotis (morcego)
+          0.77   4749 Mogera_wogura
+          0.77   7679 Talpa_europaea
+          0.78   7013 Scapanulus_oweni
+          0.80   6751 Rhinolophus_yunnanensis (morcego)
+   3597 Hylomys_suillus: morcego mais próximo a 1.02; vizinhos mais próximos:
+          0.92   5080 Neotetracus_sinensis
+          1.02   1945 Corynorhinus_rafinesquii (morcego)
+          1.05   8151 Typhlomys_cinereus
+          1.05   6848 Rousettus_aegyptiacus (morcego)
+          1.06   2917 Galemys_pyrenaicus
 
 Organismos nunca conferidos: 4691 | previstos como morcego pelo modelo: 0 | morcegos entre eles segundo o GBIF: 0
 

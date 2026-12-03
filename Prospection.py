@@ -56,9 +56,16 @@ def nearestNeighborCandidates(features, labels):
     return candidates
 
 
+def suggestedBy(index, mlpCandidates, knnCandidates):
+    if index in mlpCandidates and index in knnCandidates:
+        return "MLP e vizinhos"
+    return "MLP" if index in mlpCandidates else "vizinhos"
+
+
 def prospection(features, names, labels, seed):
     labels = labels.copy()
     history = []
+    checked = []  # registro de cada nome conferido: rodada, quem sugeriu e resultado
 
     for roundNumber in range(1, MAX_ROUNDS + 1):
         mlpCandidates = topMlpCandidates(features, labels, seed + roundNumber)
@@ -67,10 +74,17 @@ def prospection(features, names, labels, seed):
 
         # conferência pelo nome: o gênero está na lista de morcegos do GBIF?
         newBats = []
-        for index in candidates:
+        for index in sorted(candidates):
             labels[index] = 1 if isBat(names[index]) else 0
             if labels[index] == 1:
                 newBats.append(index)
+            checked.append({
+                "rodada": roundNumber,
+                "indice": index + 1,
+                "nome": names[index],
+                "sugerido_por": suggestedBy(index, mlpCandidates, knnCandidates),
+                "classe": int(labels[index]),
+            })
 
         record = {
             "rodada": roundNumber,
@@ -93,4 +107,4 @@ def prospection(features, names, labels, seed):
         if not newBats:
             break
 
-    return labels, history
+    return labels, history, checked

@@ -1,4 +1,5 @@
 import csv
+import sys
 
 import matplotlib
 matplotlib.use("Agg")  # salva o gráfico em arquivo, sem abrir janela
@@ -11,15 +12,21 @@ from Prospection import NEGATIVE_GROUPS, UNVERIFIED, initialSupervision, prospec
 from TrainTest import (K_NEIGHBORS, crossValidation, formatMetrics, knnClassifier, metrics,
                        mlpClassifier, predictProbabilities, setSeed, trainModel)
 
-SEED = 42
+# semente padrão 42; outra semente pode ser passada na linha de comando: python Main.py 7
+SEED = int(sys.argv[1]) if len(sys.argv) > 1 else 42
 FOLDS = 5
+NEIGHBORS_SHOWN = 5  # vizinhos listados na análise de cada erro
+
+
+def saveCsv(fileName, rows):
+    with open(RESULTS_DIR / fileName, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=rows[0].keys())
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def saveHistory(history):
-    with open(RESULTS_DIR / "rodadas.csv", "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=history[0].keys())
-        writer.writeheader()
-        writer.writerows(history)
+    saveCsv("rodadas.csv", history)
 
     rounds = [h["rodada"] for h in history]
     plt.figure(figsize=(7, 4))
@@ -57,6 +64,31 @@ def savePcaPlot(features, finalClasses, groups):
     plt.close()
 
 
+def nearestBatDistances(features, labels):
+    # escala de referência: distância de cada morcego até o morcego mais próximo dele
+    bats = np.where(labels == 1)[0]
+    distances = []
+    for bat in bats:
+        toOtherBats = np.linalg.norm(features[bats] - features[bat], axis=1)
+        distances.append(np.sort(toOtherBats)[1])  # a posição 0 é o próprio morcego
+    return np.array(distances)
+
+
+def describeErrors(features, labels, names, errors):
+    # para entender cada erro: a que distância está o morcego mais próximo
+    # e quem são os vizinhos mais próximos entre os 8426 organismos
+    text = ""
+    for i in errors:
+        distances = np.linalg.norm(features - features[i], axis=1)
+        distances[i] = np.inf
+        text += (f"  {i + 1:5d} {names[i]}: morcego mais próximo a "
+                 f"{distances[labels == 1].min():.2f}; vizinhos mais próximos:\n")
+        for j in np.argsort(distances)[:NEIGHBORS_SHOWN]:
+            batMark = " (morcego)" if labels[j] == 1 else ""
+            text += f"          {distances[j]:.2f}  {j + 1:5d} {names[j]}{batMark}\n"
+    return text
+
+
 def evaluate(classifierName, classifier, features, labels, verified, groups, names):
     # validação cruzada no conjunto supervisionado final, no geral e só nos mamíferos
     trueLabels = labels[verified]
@@ -75,6 +107,8 @@ def evaluate(classifierName, classifier, features, labels, verified, groups, nam
                         metrics(trueLabels[isMammal], predictions[isMammal]))
         + f"\n{classifierName} - erros (índice, nome, classe real):\n"
         + "".join(f"  {i + 1:5d} {names[i]} ({labels[i]})\n" for i in errors)
+        + f"\n{classifierName} - análise dos erros:\n"
+        + describeErrors(features, labels, names, errors)
     )
 
 
@@ -102,13 +136,17 @@ def main():
                   f"{np.sum(labels == UNVERIFIED)} não verificados\n")
 
     # 2) enriquecimento da base (prospecção em rodadas)
-    print("== Prospecção ==")
-    labels, history = prospection(features, names, labels, SEED)
+    print(f"== Prospecção (semente {SEED}) ==")
+    labels, history, checked = prospection(features, names, labels, SEED)
     saveHistory(history)
-    checkedNames = sum(h["candidatos"] for h in history)
-    report.append(f"Prospecção: {len(history)} rodadas, {checkedNames} nomes conferidos, "
+    saveCsv("conferidos.csv", checked)
+    batDistances = nearestBatDistances(features, labels)
+    report.append(f"Prospecção (semente {SEED}): {len(history)} rodadas, "
+                  f"{len(checked)} nomes conferidos, "
                   f"{history[-1]['total_morcegos']} morcegos na base, "
                   f"{history[-1]['total_verificados']} organismos verificados\n")
+    report.append(f"Distância de cada morcego ao morcego mais próximo: mediana "
+                  f"{np.median(batDistances):.2f}, máxima {batDistances.max():.2f}\n")
 
     # 3) teste de desempenho: MLP comparada com um classificador simples (k-NN)
     verified = np.where(labels != UNVERIFIED)[0]
